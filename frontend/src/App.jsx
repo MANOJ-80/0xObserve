@@ -1,5 +1,6 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
+  createPlaygroundChat,
   createEval,
   fetchCostStats,
   fetchEvals,
@@ -42,6 +43,15 @@ const initialEvalForm = {
   judge_model: "gemma4",
 };
 
+const initialPlaygroundForm = {
+  model: "gemma2:2b",
+  prompt: "",
+  system_prompt: "",
+  temperature: "0.2",
+  max_tokens: "",
+  session_id: `playground-${Date.now()}`,
+};
+
 function formatDate(value) {
   if (!value) {
     return "n/a";
@@ -64,7 +74,10 @@ function App() {
   const [streamState, setStreamState] = useState("connecting");
   const [isLoadingTraces, setIsLoadingTraces] = useState(false);
   const [isSubmittingEval, setIsSubmittingEval] = useState(false);
+  const [isSubmittingPlayground, setIsSubmittingPlayground] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [playgroundForm, setPlaygroundForm] = useState(initialPlaygroundForm);
+  const [playgroundResult, setPlaygroundResult] = useState(null);
 
   const deferredSearch = useDeferredValue(filters.q);
 
@@ -195,6 +208,45 @@ function App() {
     }
   }
 
+  async function submitPlayground(event) {
+    event.preventDefault();
+    if (!playgroundForm.prompt.trim()) {
+      setErrorMessage("Enter a prompt before sending to playground.");
+      return;
+    }
+
+    setIsSubmittingPlayground(true);
+    try {
+      const result = await createPlaygroundChat({
+        model: playgroundForm.model,
+        prompt: playgroundForm.prompt,
+        system_prompt: playgroundForm.system_prompt || undefined,
+        temperature: Number(playgroundForm.temperature || 0.2),
+        max_tokens: playgroundForm.max_tokens ? Number(playgroundForm.max_tokens) : undefined,
+        session_id: playgroundForm.session_id || undefined,
+        tags: ["playground", "ui-live"],
+      });
+      setPlaygroundResult(result);
+      setPlaygroundForm((current) => ({ ...current, prompt: "" }));
+      setSelectedTraceId(result.trace_id);
+      setSelectedTraceIds((current) => {
+        if (current.includes(result.trace_id)) {
+          return current;
+        }
+        if (current.length >= 2) {
+          return [...current.slice(1), result.trace_id];
+        }
+        return [...current, result.trace_id];
+      });
+      await refreshAll(result.trace_id);
+      setErrorMessage("");
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setIsSubmittingPlayground(false);
+    }
+  }
+
   function updateFilter(name, value) {
     setFilters((current) => ({
       ...current,
@@ -294,6 +346,101 @@ function App() {
             </select>
           </label>
         </div>
+      </section>
+
+      <section className="grid grid--secondary">
+        <Panel title="Playground Chat" subtitle="Send live prompts to Ollama and auto-log traces.">
+          <form className="playground-form" onSubmit={submitPlayground}>
+            <div className="playground-controls">
+              <label>
+                Model
+                <input
+                  value={playgroundForm.model}
+                  onChange={(event) => setPlaygroundForm((current) => ({ ...current, model: event.target.value }))}
+                  placeholder="gemma2:2b"
+                  required
+                />
+              </label>
+              <label>
+                Temperature
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="2"
+                  value={playgroundForm.temperature}
+                  onChange={(event) => setPlaygroundForm((current) => ({ ...current, temperature: event.target.value }))}
+                />
+              </label>
+              <label>
+                Max Tokens
+                <input
+                  type="number"
+                  min="1"
+                  value={playgroundForm.max_tokens}
+                  onChange={(event) => setPlaygroundForm((current) => ({ ...current, max_tokens: event.target.value }))}
+                  placeholder="optional"
+                />
+              </label>
+              <label>
+                Session
+                <input
+                  value={playgroundForm.session_id}
+                  onChange={(event) => setPlaygroundForm((current) => ({ ...current, session_id: event.target.value }))}
+                  placeholder="playground-session"
+                />
+              </label>
+            </div>
+            <label>
+              System Prompt (optional)
+              <textarea
+                rows={3}
+                value={playgroundForm.system_prompt}
+                onChange={(event) => setPlaygroundForm((current) => ({ ...current, system_prompt: event.target.value }))}
+                placeholder="You are a concise assistant for support teams."
+              />
+            </label>
+            <label>
+              Prompt
+              <textarea
+                rows={5}
+                value={playgroundForm.prompt}
+                onChange={(event) => setPlaygroundForm((current) => ({ ...current, prompt: event.target.value }))}
+                placeholder="Ask your live prompt here..."
+                required
+              />
+            </label>
+            <div className="form-footer">
+              <span>Sends to Ollama via backend and logs a trace automatically.</span>
+              <button className="button" disabled={isSubmittingPlayground} type="submit">
+                {isSubmittingPlayground ? "Sending..." : "Send Prompt"}
+              </button>
+            </div>
+          </form>
+        </Panel>
+
+        <Panel title="Latest Playground Result" subtitle="Most recent response returned from model.">
+          {playgroundResult ? (
+            <div className="playground-result">
+              <div className="trace-detail__meta">
+                <MetricInline label="Model" value={playgroundResult.model} />
+                <MetricInline label="Session" value={playgroundResult.session_id || "n/a"} />
+                <MetricInline label="Latency" value={`${playgroundResult.latency_ms} ms`} />
+                <MetricInline
+                  label="Tokens"
+                  value={`${playgroundResult.token_in ?? 0} in / ${playgroundResult.token_out ?? 0} out`}
+                />
+              </div>
+              <div className="detail-block">
+                <h3>Response</h3>
+                <pre>{playgroundResult.response}</pre>
+              </div>
+              <p className="playground-trace-link">Trace ID: {playgroundResult.trace_id}</p>
+            </div>
+          ) : (
+            <EmptyState text="Send a prompt from Playground Chat to see the latest response here." />
+          )}
+        </Panel>
       </section>
 
       {errorMessage ? <div className="alert">{errorMessage}</div> : null}

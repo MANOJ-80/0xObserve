@@ -8,7 +8,7 @@ from .config import settings
 from .db import check_database, init_db, repair_schema
 from .redis_client import check_redis, close_redis
 from .schemas import HealthResponse
-from .routers import evals, stats, stream, traces
+from .routers import evals, playground, stats, stream, traces
 
 
 @asynccontextmanager
@@ -35,6 +35,7 @@ app.include_router(traces.router)
 app.include_router(stats.router)
 app.include_router(evals.router)
 app.include_router(stream.router)
+app.include_router(playground.router)
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -50,5 +51,9 @@ async def healthcheck() -> HealthResponse:
             services["redis"] = "ok"
         except Exception:
             services["redis"] = "error"
-    status = "ok" if services["database"] == "ok" and services["redis"] != "error" else "degraded"
+    status = (
+        "ok"
+        if services["database"] == "ok" and services["redis"] != "error"
+        else "degraded"
+    )
     return HealthResponse(status=status, services=services)

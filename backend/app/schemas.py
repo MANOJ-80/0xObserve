@@ -134,3 +134,23 @@ class StreamEvent(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     services: dict[str, str]
+
+
+class PlaygroundChatRequest(BaseModel):
+    model: str = "gemma2:2b"
+    prompt: str
+    system_prompt: str | None = None
+    temperature: float = 0.2
+    max_tokens: int | None = None
+    session_id: str | None = None
+    tags: list[str] = Field(default_factory=lambda: ["playground"])
+
+
+class PlaygroundChatResponse(BaseModel):
+    trace_id: UUID
+    model: str
+    session_id: str | None = None
+    response: str
+    latency_ms: int
+    token_in: int | None = None
+    token_out: int | None = None

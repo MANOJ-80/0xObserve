@@ -71,3 +71,7 @@ export function fetchEvals() {
 export function createEval(payload) {
   return requestJson("/evals", { method: "POST", body: payload });
 }
+
+export function createPlaygroundChat(payload) {
+  return requestJson("/playground/chat", { method: "POST", body: payload });
+}

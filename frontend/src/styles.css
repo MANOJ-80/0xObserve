@@ -296,9 +296,23 @@ th {
 .trace-detail,
 .eval-form,
 .eval-result-list,
-.eval-run-list {
+.eval-run-list,
+.playground-form,
+.playground-result {
   display: grid;
   gap: 14px;
+}
+
+.playground-controls {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.playground-trace-link {
+  margin: 0;
+  color: var(--muted);
+  word-break: break-word;
 }
 
 .trace-detail__meta {
@@ -414,6 +428,7 @@ pre {
   .grid--content,
   .grid--secondary,
   .toolbar__group,
+  .playground-controls,
   .compare-grid,
   .analytics-split {
     grid-template-columns: 1fr;

@@ -3,9 +3,11 @@ services:
     build: ./backend
     ports:
       - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       OXOBSERVE_APP_NAME: 0xObserve API
-      OXOBSERVE_CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+      OXOBSERVE_CORS_ORIGINS: '["http://localhost:3000","http://localhost:5173"]'
       OXOBSERVE_DATABASE_URL: postgresql+psycopg://oxobserve:oxobserve@postgres:5432/oxobserve
       OXOBSERVE_REDIS_URL: redis://redis:6379/0
       OXOBSERVE_OLLAMA_URL: http://host.docker.internal:11434
